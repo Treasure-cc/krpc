@@ -1,0 +1,19 @@
+cmake_minimum_required(VERSION 3.16)
+project(Krpc VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(krpc_wire src/frame_codec.cpp)
+target_include_directories(krpc_wire PUBLIC include)
+target_compile_options(krpc_wire PRIVATE -Wall -Wextra -Wpedantic)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(krpc_frame_codec_test tests/frame_codec_test.cpp)
+    target_link_libraries(krpc_frame_codec_test PRIVATE krpc_wire)
+    target_compile_options(krpc_frame_codec_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME krpc_frame_codec_test COMMAND krpc_frame_codec_test)
+    set_tests_properties(krpc_frame_codec_test PROPERTIES TIMEOUT 10)
+endif()
