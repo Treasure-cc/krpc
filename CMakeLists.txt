@@ -9,11 +9,25 @@ add_library(krpc_wire src/frame_codec.cpp)
 target_include_directories(krpc_wire PUBLIC include)
 target_compile_options(krpc_wire PRIVATE -Wall -Wextra -Wpedantic)
 
+find_package(Protobuf 3.12 REQUIRED)
+protobuf_generate_cpp(KRPC_PROTO_SOURCES KRPC_PROTO_HEADERS proto/rpc_header.proto)
+
+add_library(krpc_rpc src/rpc_request.cpp ${KRPC_PROTO_SOURCES} ${KRPC_PROTO_HEADERS})
+target_include_directories(krpc_rpc PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(krpc_rpc PUBLIC krpc_wire PRIVATE protobuf::libprotobuf)
+target_compile_options(krpc_rpc PRIVATE -Wall -Wextra -Wpedantic)
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(krpc_frame_codec_test tests/frame_codec_test.cpp)
     target_link_libraries(krpc_frame_codec_test PRIVATE krpc_wire)
     target_compile_options(krpc_frame_codec_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME krpc_frame_codec_test COMMAND krpc_frame_codec_test)
-    set_tests_properties(krpc_frame_codec_test PROPERTIES TIMEOUT 10)
+
+    add_executable(krpc_rpc_request_test tests/rpc_request_test.cpp)
+    target_link_libraries(krpc_rpc_request_test PRIVATE krpc_rpc)
+    target_compile_options(krpc_rpc_request_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME krpc_rpc_request_test COMMAND krpc_rpc_request_test)
+
+    set_tests_properties(krpc_frame_codec_test krpc_rpc_request_test PROPERTIES TIMEOUT 10)
 endif()

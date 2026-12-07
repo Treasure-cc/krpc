@@ -1,6 +1,6 @@
 # Krpc
 
-基于用户提供的 Krpc 源码逐步重建的 C++20 RPC 框架。当前实现请求和响应的字节帧编解码，并提供 CTest。项目保留参考源码附带的 GPL-3.0 许可证。
+基于用户提供的 Krpc 源码逐步重建的 C++20 RPC 框架。当前实现请求和响应的帧编解码以及 Protobuf 请求元数据校验，并提供 CTest。项目保留参考源码附带的 GPL-3.0 许可证。
 
 ## 构建和测试
 
@@ -10,7 +10,7 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-当前阶段需要支持 C++20 的编译器和 CMake 3.16 或更新版本。
+需要支持 C++20 的编译器、CMake 3.16 或更新版本，以及同一安装版本的 Protobuf 3.12 或更新版开发库和 `protoc`。CMake 在构建目录中生成 Protobuf 代码。若本机有多个 Protobuf 版本，可配置 `Protobuf_PROTOC_EXECUTABLE`、`Protobuf_INCLUDE_DIR` 和 `Protobuf_LIBRARY` 来选择同一套安装。
 
 ## 十天交付计划
 
@@ -18,7 +18,7 @@ ctest --test-dir build --output-on-failure
 
 | 日期 | 交付内容 |
 | --- | --- |
-| 12 月 5 日 | 定义 Protobuf 请求元数据，接入代码生成和帧编解码，覆盖往返与非法元数据 |
+| 12 月 5 日 | 定义 Protobuf 请求元数据，接入代码生成和帧编解码，覆盖往返与非法元数据（已完成） |
 | 12 月 6 日 | 实现进程内服务注册、方法查找和请求分发，覆盖成功调用及未知方法 |
 | 12 月 7 日 | 实现 Muduo TCP 服务端，将请求帧接入分发并回送响应 |
 | 12 月 8 日 | 实现同步客户端，以同一个请求示例跑通本机 RPC |
