@@ -3,6 +3,7 @@
 
 #include "krpc/rpc_request.h"
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <string>
@@ -10,7 +11,13 @@
 
 namespace krpc {
 
-enum class DispatchStatus { ok, unknown_method, invalid_request, internal_error };
+enum class DispatchStatus : std::uint8_t
+{
+    ok = 0,
+    unknown_method = 1,
+    invalid_request = 2,
+    internal_error = 3
+};
 
 struct DispatchResult
 {

@@ -17,6 +17,23 @@ target_include_directories(krpc_rpc PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(krpc_rpc PUBLIC krpc_wire PRIVATE protobuf::libprotobuf)
 target_compile_options(krpc_rpc PRIVATE -Wall -Wextra -Wpedantic)
 
+find_package(Threads REQUIRED)
+find_path(MUDUO_INCLUDE_DIR muduo/net/TcpServer.h)
+find_library(MUDUO_NET_LIBRARY muduo_net)
+find_library(MUDUO_BASE_LIBRARY muduo_base)
+if(NOT MUDUO_INCLUDE_DIR OR NOT MUDUO_NET_LIBRARY OR NOT MUDUO_BASE_LIBRARY)
+    message(FATAL_ERROR "Muduo headers, muduo_net and muduo_base are required")
+endif()
+
+add_library(krpc_tcp src/rpc_client.cpp src/rpc_server.cpp)
+target_include_directories(krpc_tcp SYSTEM PUBLIC ${MUDUO_INCLUDE_DIR})
+target_link_libraries(krpc_tcp PUBLIC krpc_rpc ${MUDUO_NET_LIBRARY} ${MUDUO_BASE_LIBRARY} Threads::Threads)
+target_compile_options(krpc_tcp PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(krpc_echo examples/echo.cpp)
+target_link_libraries(krpc_echo PRIVATE krpc_tcp protobuf::libprotobuf)
+target_compile_options(krpc_echo PRIVATE -Wall -Wextra -Wpedantic)
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(krpc_frame_codec_test tests/frame_codec_test.cpp)
@@ -34,6 +51,11 @@ if(BUILD_TESTING)
     target_compile_options(krpc_service_registry_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME krpc_service_registry_test COMMAND krpc_service_registry_test)
 
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME krpc_tcp_round_trip_test
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/tcp_round_trip_test.py
+                $<TARGET_FILE:krpc_echo>)
+
     set_tests_properties(krpc_frame_codec_test krpc_rpc_request_test
-                         krpc_service_registry_test PROPERTIES TIMEOUT 10)
+                         krpc_service_registry_test krpc_tcp_round_trip_test PROPERTIES TIMEOUT 15)
 endif()

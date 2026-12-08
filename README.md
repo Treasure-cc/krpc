@@ -1,6 +1,6 @@
 # Krpc
 
-基于用户提供的 Krpc 源码逐步重建的 C++20 RPC 框架。当前实现帧编解码、Protobuf 请求元数据校验、进程内服务注册和请求分发，并提供 CTest。项目保留参考源码附带的 GPL-3.0 许可证。
+基于用户提供的 Krpc 源码逐步重建的 C++20 RPC 框架。已实现帧编解码、Protobuf 请求元数据校验、服务注册与分发，以及基于 Muduo 服务端和同步 IPv4 客户端的本机 RPC。项目保留参考源码附带的 GPL-3.0 许可证。
 
 ## 构建和测试
 
@@ -10,7 +10,18 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-需要支持 C++20 的编译器、CMake 3.16 或更新版本，以及同一安装版本的 Protobuf 3.12 或更新版开发库和 `protoc`。CMake 在构建目录中生成 Protobuf 代码。若本机有多个 Protobuf 版本，可配置 `Protobuf_PROTOC_EXECUTABLE`、`Protobuf_INCLUDE_DIR` 和 `Protobuf_LIBRARY` 来选择同一套安装。
+需要 Linux、支持 C++20 的编译器、CMake 3.16 或更新版本、Muduo 的头文件和 `muduo_net`、`muduo_base` 库，以及同一安装版本的 Protobuf 3.12 或更新版开发库和 `protoc`。运行集成测试需要 Python 3。CMake 在构建目录中生成 Protobuf 代码。若本机有多个 Protobuf 版本，可配置 `Protobuf_PROTOC_EXECUTABLE`、`Protobuf_INCLUDE_DIR` 和 `Protobuf_LIBRARY` 来选择同一套安装。
+
+## 本机 RPC 示例
+
+在两个终端分别启动服务端和同步客户端。
+
+```sh
+./build/krpc_echo server 8000
+./build/krpc_echo call 8000 "hello Krpc"
+```
+
+服务端监听 `127.0.0.1`，客户端应输出 `hello Krpc`。响应帧体的首字节表示调用状态，随后是序列化负载。同步客户端每次调用使用一条连接。
 
 ## 十天交付计划
 
@@ -20,9 +31,9 @@ ctest --test-dir build --output-on-failure
 | --- | --- |
 | 12 月 5 日 | 定义 Protobuf 请求元数据，接入代码生成和帧编解码，覆盖往返与非法元数据（已完成） |
 | 12 月 6 日 | 实现进程内服务注册、方法查找和请求分发，覆盖成功调用及未知方法（已完成） |
-| 12 月 7 日 | 实现 Muduo TCP 服务端，将请求帧接入分发并回送响应 |
-| 12 月 8 日 | 实现同步客户端，以同一个请求示例跑通本机 RPC |
-| 12 月 9 日 | 将回环调用加入 CTest，覆盖分段输入和连续帧 |
+| 12 月 7 日 | 实现 Muduo TCP 服务端，将请求帧接入分发并回送响应（已完成） |
+| 12 月 8 日 | 实现同步客户端，以同一个请求示例跑通本机 RPC（已完成） |
+| 12 月 9 日 | 将回环调用加入 CTest，覆盖分段输入和连续帧（已完成） |
 | 12 月 10 日 | 实现客户端调用超时，验证服务端未及时响应时能退出等待 |
 | 12 月 11 日 | 补齐异常场景测试和基本错误返回，覆盖未知方法、非法请求和断连 |
 | 12 月 12 日 | 加入基础压测命令，记录调用次数、成功率、吞吐量和延迟 |
