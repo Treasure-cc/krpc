@@ -6,6 +6,7 @@
 #include <muduo/net/InetAddress.h>
 
 #include <charconv>
+#include <chrono>
 #include <exception>
 #include <iostream>
 #include <stdexcept>
@@ -33,11 +34,11 @@ void run_server(std::uint16_t port)
     loop.loop();
 }
 
-void run_client(std::uint16_t port, const char* text)
+void run_client(std::uint16_t port, const char* text, std::chrono::milliseconds timeout)
 {
     google::protobuf::StringValue message;
     message.set_value(text);
-    const krpc::RpcClient client("127.0.0.1", port);
+    const krpc::RpcClient client("127.0.0.1", port, timeout);
     const auto reply = client.call("Echo", "Say", message.SerializeAsString());
     if (reply.status != krpc::DispatchStatus::ok || !message.ParseFromString(reply.payload)) {
         throw std::runtime_error("Echo RPC returned an error");
@@ -50,8 +51,8 @@ void run_client(std::uint16_t port, const char* text)
 int main(int argc, char* argv[])
 {
     const std::string_view mode = argc >= 2 ? argv[1] : "";
-    if ((mode != "server" || argc != 3) && (mode != "call" || argc != 4)) {
-        std::cerr << "Usage: krpc_echo server PORT | krpc_echo call PORT MESSAGE\n";
+    if ((mode != "server" || argc != 3) && (mode != "call" || (argc != 4 && argc != 5))) {
+        std::cerr << "Usage: krpc_echo server PORT | krpc_echo call PORT MESSAGE [TIMEOUT_MS]\n";
         return 1;
     }
 
@@ -68,7 +69,16 @@ int main(int argc, char* argv[])
         if (mode == "server") {
             run_server(port);
         } else {
-            run_client(port, argv[3]);
+            int timeout_ms = 5000;
+            if (argc == 5) {
+                const std::string_view input(argv[4]);
+                const auto* timeout_end = input.data() + input.size();
+                const auto value = std::from_chars(input.data(), timeout_end, timeout_ms);
+                if (value.ptr != timeout_end || value.ec != std::errc{} || timeout_ms <= 0) {
+                    throw std::invalid_argument("Expected a positive timeout in milliseconds");
+                }
+            }
+            run_client(port, argv[3], std::chrono::milliseconds(timeout_ms));
         }
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

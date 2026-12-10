@@ -1,3 +1,4 @@
+import os
 import select
 import socket
 import struct
@@ -52,6 +53,52 @@ def check_stream(connection):
         raise RuntimeError(f"Unexpected responses to batched requests: {replies!r}")
 
 
+def check_client_failure(binary, respond, expected_error):
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        listener.settimeout(3)
+        port = listener.getsockname()[1]
+        with subprocess.Popen(
+            [binary, "call", str(port), "hello", "800"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            env={**os.environ, "LC_ALL": "C"},
+        ) as client:
+            try:
+                connection, _ = listener.accept()
+                with connection:
+                    connection.settimeout(2)
+                    size, = struct.unpack("!I", receive_exactly(connection, 4))
+                    if size > 1024:
+                        raise RuntimeError(f"Unexpected test request size {size}")
+                    receive_exactly(connection, size)
+                    respond(connection)
+                    _, error = client.communicate(timeout=3)
+                if client.returncode != 1 or expected_error not in error:
+                    raise RuntimeError(f"Expected {expected_error!r}, got {error!r}")
+            finally:
+                if client.poll() is None:
+                    client.kill()
+                    client.wait()
+
+
+def send_late_response(connection):
+    # Each pause is shorter than the call budget. Their sum is longer, so
+    # resetting the budget after receiving the prefix would let this call succeed.
+    try:
+        time.sleep(0.5)
+        connection.sendall(struct.pack("!I", 8))
+        time.sleep(0.5)
+        connection.sendall(b"\x00\x0a\x05hello")
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+
+
+def send_truncated_response(connection):
+    connection.sendall(struct.pack("!I", 8) + b"\x00")
+    connection.shutdown(socket.SHUT_WR)
+
+
 def main(binary):
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
@@ -78,4 +125,7 @@ def main(binary):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    binary = sys.argv[1]
+    main(binary)
+    check_client_failure(binary, send_late_response, "timed out")
+    check_client_failure(binary, send_truncated_response, "closed before the full RPC response")
