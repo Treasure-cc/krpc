@@ -99,6 +99,31 @@ def send_truncated_response(connection):
     connection.shutdown(socket.SHUT_WR)
 
 
+def check_benchmark(binary, port, succeeds):
+    result = subprocess.run(
+        [binary, "bench", str(port), "3", "hello Krpc", "1000"],
+        capture_output=True, text=True, timeout=5,
+    )
+    fields = dict(item.split("=", 1) for item in result.stdout.split())
+    expected = {"calls": "3", "succeeded": "3", "failed": "0"} if succeeds else {
+        "calls": "3", "succeeded": "0", "failed": "3",
+    }
+    if result.returncode != (0 if succeeds else 1):
+        raise RuntimeError(f"Unexpected benchmark exit: {result.returncode} {result.stderr!r}")
+    if any(fields.get(key) != value for key, value in expected.items()):
+        raise RuntimeError(f"Unexpected benchmark counts: {result.stdout!r}")
+    if succeeds:
+        p50, p95, p99 = (float(fields[key]) for key in ("p50", "p95", "p99"))
+        if (float(fields["success_rate_percent"]) != 100.0
+                or not float(fields["throughput_rps"]) > 0.0
+                or not float(fields["latency_ms_mean"]) >= 0.0
+                or not 0.0 <= p50 <= p95 <= p99):
+            raise RuntimeError(f"Unexpected benchmark metrics: {result.stdout!r}")
+    elif (float(fields["success_rate_percent"]) != 0.0
+          or float(fields["throughput_rps"]) != 0.0 or fields.get("latency_ms") != "n/a"):
+        raise RuntimeError(f"Unexpected metrics for failed calls: {result.stdout!r}")
+
+
 def main(binary):
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
@@ -114,6 +139,7 @@ def main(binary):
             )
             if client.stdout != "hello Krpc\n":
                 raise RuntimeError(f"Unexpected Echo result: {client.stdout!r}")
+            check_benchmark(binary, port, succeeds=True)
         finally:
             if server.poll() is None:
                 server.terminate()
@@ -129,3 +155,7 @@ if __name__ == "__main__":
     main(binary)
     check_client_failure(binary, send_late_response, "timed out")
     check_client_failure(binary, send_truncated_response, "closed before the full RPC response")
+
+    with socket.socket() as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        check_benchmark(binary, reservation.getsockname()[1], succeeds=False)
